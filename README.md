@@ -21,7 +21,7 @@ La bibliothèque tient en trois pièces, chacune remplaçable indépendamment :
 
 ## Installation
 
-Aucune feature n'est activée par défaut — n'ajoutez que ce dont vous avez besoin :
+Aucune feature n'est activée par défaut  n'ajoutez que ce dont vous avez besoin :
 
 ```toml
 [dependencies]
@@ -134,7 +134,7 @@ let worker = ConnectionWorker::spawn(transport, BinaryDecoder);
 
 ## Créer son propre transport ou décodeur
 
-Un format ou un canal maison n'a pas besoin de vivre dans ce crate — il suffit d'implémenter le trait correspondant dans votre propre code :
+Un format ou un canal maison n'a pas besoin de vivre dans ce crate, il suffit d'implémenter le trait correspondant dans votre propre code :
 
 ```rust
 use drew_connect::Decoder;
