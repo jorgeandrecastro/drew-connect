@@ -1,0 +1,56 @@
+# Copyright (C) 2026 Jorge Andre Castro
+# GPL-2.0-or-later
+[package]
+name          = "drew-connect"
+version       = "0.1.0"
+edition       = "2024"
+authors       = ["Jorge Andre Castro <georgeandrec@gmail.com>"]
+description   = "Couche d'I/O et de décodage de télémétrie agnostique et modulaire : transports (série, UDP) et décodeurs (JSON, binaire) interchangeables via traits."
+documentation = "https://docs.rs/drew-connect"
+readme        = "README.md"
+keywords      = ["serial", "udp", "telemetry", "embedded", "io"]
+categories    = ["embedded", "network-programming", "encoding"]
+license       = "GPL-2.0-or-later"
+repository    = "https://github.com/jorgeandrecastro/drew-connect"
+build         = false
+autolib       = false
+autobins      = false
+autoexamples  = false
+autotests     = false
+autobenches   = false
+
+[lib]
+name = "drew_connect"
+path = "src/lib.rs"
+
+[[example]]
+name = "udp_binary"
+path = "examples/udp_binary.rs"
+required-features = ["udp"]
+
+[features]
+# Aucun backend actif par défaut : chaque utilisateur choisit ce dont il a
+# réellement besoin, plutôt que de compiler serialport/serde pour tout le
+# monde.
+default = []
+
+# Décodeur JSON ligne par ligne (pratique pour prototyper). Ajoute serde
+# + serde_json, et dérive Serialize/Deserialize sur TelemetryPacket.
+json = ["dep:serde", "dep:serde_json"]
+
+# Transport série (UART/USB). Ajoute serialport.
+serial = ["dep:serialport"]
+
+# Transport UDP (Wi-Fi/Ethernet). Aucune dépendance supplémentaire :
+# uniquement std::net.
+udp = []
+
+# Le décodeur binaire compact (BinaryDecoder) n'a pas de feature : il ne
+# dépend que de core/std et est donc toujours disponible.
+
+[dependencies]
+serde              = { version = "1.0", features = ["derive"], optional = true }
+serde_json         = { version = "1.0", optional = true }
+serialport         = { version = "4.9", optional = true }
+crossbeam-channel  = "0.5"
+
