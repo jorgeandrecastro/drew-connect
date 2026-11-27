@@ -5,42 +5,42 @@
 [![docs.rs](https://img.shields.io/docsrs/drew-connect)](https://docs.rs/drew-connect)
 [![License](https://img.shields.io/crates/l/drew-connect.svg)](LICENSE)
 
-Couche d'I/O et de décodage de télémétrie, **agnostique et modulaire**, pensée pour relier du matériel embarqué à [drew-sim](https://github.com/jorgeandrecastro/drew-sim) ou à n'importe quelle application qui a besoin de lire un flux d'octets en arrière-plan et d'en récupérer des paquets décodés sans bloquer sa boucle principale.
+An **agnostic and modular** telemetry I/O and decoding layer designed to connect embedded hardware to [drew-sim](https://github.com/jorgeandrecastro/drew-sim), or to any application that needs to read a byte stream in the background and retrieve decoded packets without blocking its main loop.
 
-## Les trois briques
+## The three building blocks
 
-La bibliothèque tient en trois pièces, chacune remplaçable indépendamment :
+The library consists of three independently replaceable components:
 
-| Brique | Rôle | Implémentations fournies |
+| Component | Role | Provided implementations |
 |--------|------|---------------------------|
-| `Transport` | Fournit des octets bruts | `SerialTransport` (UART/USB), `UdpTransport` (Wi-Fi/Ethernet) |
-| `Decoder` | Traduit ces octets en un paquet typé | `BinaryDecoder`, `JsonDecoder` (produisent tous deux `TelemetryPacket`) |
-| `ConnectionWorker` | Fait tourner `Transport` + `Decoder` dans un thread et expose un canal non bloquant | — |
+| `Transport` | Provides raw bytes | `SerialTransport` (UART/USB), `UdpTransport` (Wi-Fi/Ethernet) |
+| `Decoder` | Converts those bytes into a typed packet | `BinaryDecoder`, `JsonDecoder` (both produce `TelemetryPacket`) |
+| `ConnectionWorker` | Runs `Transport` + `Decoder` in a thread and exposes a non-blocking channel | — |
 
-`Transport` et `Decoder` ne se connaissent pas : `ConnectionWorker` est le seul point qui les assemble. Vous pouvez donc changer de transport sans toucher au décodage, et inversement.
+`Transport` and `Decoder` are independent: `ConnectionWorker` is the only component that connects them. You can therefore change the transport without touching the decoder, and vice versa.
 
 ## Installation
 
-Aucune feature n'est activée par défaut  n'ajoutez que ce dont vous avez besoin :
+No features are enabled by default; add only what you need:
 
 ```toml
 [dependencies]
-drew-connect = { version = "0.1", features = ["udp"] }
+drew-connect = { version = "0.2", features = ["udp"] }
 ```
 
-| Feature  | Ajoute                   | Débloque |
+| Feature  | Adds                     | Enables |
 |----------|--------------------------|----------|
-| `json`   | `serde`, `serde_json`    | `JsonDecoder`, dérive `Serialize`/`Deserialize` sur `TelemetryPacket` |
+| `json`   | `serde`, `serde_json`    | `JsonDecoder`, `Serialize`/`Deserialize` derives for `TelemetryPacket` |
 | `serial` | `serialport`             | `SerialTransport` (UART/USB) |
-| `udp`    | *(rien, std uniquement)* | `UdpTransport` (Wi-Fi/Ethernet) |
+| `udp`    | *(nothing, std only)*   | `UdpTransport` (Wi-Fi/Ethernet) |
 
-`BinaryDecoder` et `TelemetryPacket` sont toujours disponibles, sans feature.
+`BinaryDecoder` and `TelemetryPacket` are always available, without a feature.
 
-## Démarrage rapide
+## Quick start
 
-Trois étapes, toujours les mêmes quel que soit le transport ou le format choisi :
+Three steps, regardless of the transport or format you choose:
 
-**1. Ouvrir un transport**
+**1. Open a transport**
 
 ```rust,no_run
 use drew_connect::UdpTransport;
@@ -49,7 +49,7 @@ let transport = UdpTransport::bind("0.0.0.0:9000")?;
 # Ok::<(), std::io::Error>(())
 ```
 
-**2. Choisir un décodeur**  ici le format binaire compact, adapté à un microcontrôleur :
+**2. Choose a decoder** — here, the compact binary format, suitable for a microcontroller:
 
 ```rust
 use drew_connect::BinaryDecoder;
@@ -57,25 +57,25 @@ use drew_connect::BinaryDecoder;
 let decoder = BinaryDecoder;
 ```
 
-**3. Démarrer le worker et lire les paquets**
+**3. Start the worker and read packets**
 
 ```rust,no_run
 # use drew_connect::{UdpTransport, BinaryDecoder, ConnectionWorker};
 # let transport = UdpTransport::bind("0.0.0.0:9000")?;
 let worker = ConnectionWorker::spawn(transport, BinaryDecoder);
 
-// Dans votre boucle de rendu ou de mise à jour :
+// In your render or update loop:
 if let Some(packet) = worker.try_recv() {
     println!("{packet:?}");
 }
 # Ok::<(), std::io::Error>(())
 ```
 
-`worker` lit en continu dans un thread séparé ; `try_recv` / `drain_latest` ne bloquent jamais, ce qui les rend sûrs à appeler depuis une boucle de rendu à 60 FPS.
+`worker` continuously reads on a separate thread; `try_recv` / `drain_latest` never block, so they are safe to call from a 60 FPS render loop.
 
-## Exemple complet
+## Complete example
 
-Une boucle qui écoute des trames binaires sur UDP et n'affiche que le dernier paquet reçu à chaque tick (utile quand la fréquence d'émission dépasse la fréquence d'affichage) :
+A loop that listens for binary frames over UDP and displays only the latest packet received on each tick (useful when the transmission rate exceeds the display refresh rate):
 
 ```rust,no_run
 use drew_connect::{BinaryDecoder, ConnectionWorker, UdpTransport};
@@ -85,12 +85,12 @@ fn main() -> std::io::Result<()> {
     let transport = UdpTransport::bind("0.0.0.0:9000")?;
     let worker = ConnectionWorker::spawn(transport, BinaryDecoder);
 
-    println!("En écoute sur udp://0.0.0.0:9000 ...");
+    println!("Listening on udp://0.0.0.0:9000 ...");
 
     loop {
-        // drain_latest() vide le canal et ne garde que le paquet le plus
-        // récent : pas d'accumulation de retard si le microcontrôleur émet
-        // plus vite que la boucle ne consomme.
+        // drain_latest() empties the channel and keeps only the most recent
+        // packet: no backlog builds up if the microcontroller transmits
+        // faster than the loop can consume.
         if let Some(packet) = worker.drain_latest() {
             println!(
                 "pos={:?} rot={:?} t={}ms",
@@ -102,13 +102,13 @@ fn main() -> std::io::Result<()> {
 }
 ```
 
-Ce même code se lance directement depuis le crate :
+Run this same code directly from the crate:
 
 ```sh
 cargo run --example udp_binary --features udp
 ```
 
-Pour prototyper en JSON plutôt qu'en binaire, seule l'étape 2 change :
+To prototype with JSON instead of binary, only step 2 changes:
 
 ```rust,no_run
 # use drew_connect::{UdpTransport, ConnectionWorker};
@@ -118,11 +118,11 @@ let worker = ConnectionWorker::spawn(transport, JsonDecoder);
 # Ok::<(), std::io::Error>(())
 ```
 
-(nécessite la feature `json`, et que le microcontrôleur envoie des lignes du type `{"position":[0.0,1.2,0.5],"rotation":[0.1,0.0,0.3],"timestamp_ms":1024}`).
+(requires the `json` feature and a microcontroller that sends lines such as `{"position":[0.0,1.2,0.5],"rotation":[0.1,0.0,0.3],"timestamp_ms":1024}`).
 
-## Utiliser un port série
+## Using a serial port
 
-Identique, avec `SerialTransport` (feature `serial`) à la place d'`UdpTransport` :
+The same approach, using `SerialTransport` (the `serial` feature) instead of `UdpTransport`:
 
 ```rust,no_run
 use drew_connect::{BinaryDecoder, ConnectionWorker, SerialTransport};
@@ -132,32 +132,40 @@ let worker = ConnectionWorker::spawn(transport, BinaryDecoder);
 # Ok::<(), serialport::Error>(())
 ```
 
-## Créer son propre transport ou décodeur
+## Creating your own transport or decoder
 
-Un format ou un canal maison n'a pas besoin de vivre dans ce crate, il suffit d'implémenter le trait correspondant dans votre propre code :
+A custom format or channel does not need to live in this crate; simply implement the corresponding trait in your own code:
 
 ```rust
 use drew_connect::Decoder;
 
-struct MonPaquet { valeur: u16 }
+struct MyPacket { value: u16 }
 
-struct MonDecodeur;
+struct MyDecoder;
 
-impl Decoder for MonDecodeur {
-    type Output = MonPaquet;
+impl Decoder for MyDecoder {
+    type Output = MyPacket;
 
-    fn decode(&mut self, raw_data: &[u8]) -> Option<MonPaquet> {
-        raw_data.get(0..2).map(|b| MonPaquet {
-            valeur: u16::from_le_bytes([b[0], b[1]]),
+    fn decode(&mut self, raw_data: &[u8]) -> Option<MyPacket> {
+        raw_data.get(0..2).map(|b| MyPacket {
+            value: u16::from_le_bytes([b[0], b[1]]),
         })
     }
 }
 ```
 
-`ConnectionWorker::spawn(mon_transport, MonDecodeur)` fonctionne alors exactement comme avec les types fournis par le crate.
+`ConnectionWorker::spawn(my_transport, MyDecoder)` then works exactly like it does with the types provided by the crate.
 
-## License
+## 🛡️ License
 
-GPL-2.0-or-later
+Licensed under either of:
 
-## Copyright (C) 2026 Jorge Andre Castro
+    MIT license (http://opensource.org/licenses/MIT)
+
+    Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+
+at your option.
+
+## 🦅 About
+
+Developed by Jorge Andre Castro.

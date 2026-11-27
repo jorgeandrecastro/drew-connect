@@ -1,8 +1,8 @@
 // Copyright (C) 2026 Jorge Andre Castro
 // GPL-2.0-or-later
 
-//! Thread de fond reliant un [`Transport`] à un [`Decoder`] via un canal
-//! non bloquant.
+//! Background thread connecting a [`Transport`] to a [`Decoder`] through a
+//! non-blocking channel.
 
 use crate::decoder::Decoder;
 use crate::transport::Transport;
@@ -11,29 +11,27 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
 
-/// Taille par défaut du tampon de lecture, en octets.
+/// Default read buffer size, in bytes.
 const DEFAULT_BUFFER_SIZE: usize = 1024;
-/// Capacité par défaut du canal de paquets décodés.
+/// Default capacity of the decoded packet channel.
 const DEFAULT_CHANNEL_CAPACITY: usize = 100;
 
-/// Lance un thread d'écoute en arrière-plan et expose les paquets décodés
-/// via un canal non bloquant.
+/// Starts a background listening thread and exposes decoded packets through
+/// a non-blocking channel.
 ///
-/// Générique sur `P`, le type de paquet produit par le [`Decoder`] utilisé
-/// à la construction — `ConnectionWorker` ne connaît donc rien de
-/// spécifique à la télémétrie et fonctionne avec n'importe quelle
-/// combinaison [`Transport`]/[`Decoder`], y compris des implémentations
-/// définies en dehors de ce crate.
+/// Generic over `P`, the packet type produced by the [`Decoder`] supplied
+/// at construction — `ConnectionWorker` knows nothing specific to
+/// telemetry and works with any [`Transport`]/[`Decoder`] combination,
+/// including implementations defined outside this crate.
 pub struct ConnectionWorker<P: Send + 'static> {
     receiver: Receiver<P>,
     running: Arc<AtomicBool>,
 }
 
 impl<P: Send + 'static> ConnectionWorker<P> {
-    /// Démarre le thread avec le transport et le décodeur choisis, en
-    /// utilisant un tampon de lecture de 1024 octets et un canal de
-    /// capacité 100. Utilisez [`Self::spawn_with_capacity`] pour
-    /// personnaliser ces valeurs.
+    /// Starts the thread with the selected transport and decoder, using a
+    /// 1024-byte read buffer and a channel capacity of 100. Use
+    /// [`Self::spawn_with_capacity`] to customize these values.
     pub fn spawn<T, D>(transport: T, decoder: D) -> Self
     where
         T: Transport + 'static,
@@ -47,9 +45,9 @@ impl<P: Send + 'static> ConnectionWorker<P> {
         )
     }
 
-    /// Comme [`Self::spawn`], avec une taille de tampon de lecture et une
-    /// capacité de canal personnalisées (utile pour des trames plus
-    /// grandes, ou pour limiter la mémoire sur cible contrainte).
+    /// Like [`Self::spawn`], but with a custom read buffer size and channel
+    /// capacity (useful for larger frames or to limit memory on constrained
+    /// targets).
     pub fn spawn_with_capacity<T, D>(
         mut transport: T,
         mut decoder: D,
@@ -71,8 +69,8 @@ impl<P: Send + 'static> ConnectionWorker<P> {
                 match transport.read(&mut buffer) {
                     Ok(bytes_read) if bytes_read > 0 => {
                         if let Some(packet) = decoder.decode(&buffer[..bytes_read]) {
-                            // Envoie le paquet sans bloquer si le canal est plein
-                            // (le paquet le plus récent prime sur l'ancien).
+                            // Send the packet without blocking if the channel is full
+                            // (the newest packet takes priority over older ones).
                             let _ = sender.try_send(packet);
                         }
                     }
@@ -86,13 +84,13 @@ impl<P: Send + 'static> ConnectionWorker<P> {
         Self { receiver, running }
     }
 
-    /// Récupère un paquet reçu (non bloquant).
+    /// Retrieves a received packet (non-blocking).
     pub fn try_recv(&self) -> Option<P> {
         self.receiver.try_recv().ok()
     }
 
-    /// Vide le canal et retourne uniquement le paquet le plus récent — utile
-    /// pour une boucle de rendu qui ne veut pas accumuler de retard.
+    /// Empties the channel and returns only the most recent packet — useful
+    /// for a render loop that must not build up a backlog.
     pub fn drain_latest(&self) -> Option<P> {
         let mut latest = None;
         while let Ok(pkt) = self.receiver.try_recv() {

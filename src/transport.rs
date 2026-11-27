@@ -1,23 +1,23 @@
 // Copyright (C) 2026 Jorge Andre Castro
 // GPL-2.0-or-later
 
-//! Abstraction des canaux de communication (source d'octets bruts).
+//! Abstraction for communication channels (sources of raw bytes).
 //!
-//! [`Transport`] ne connaît rien du format transporté : c'est au
-//! [`crate::decoder::Decoder`] qu'il est confié de donner du sens aux
-//! octets lus. Cette séparation permet par exemple de tester un
-//! [`crate::Decoder`] avec un transport factice, sans matériel réel.
+//! [`Transport`] knows nothing about the format being carried: the
+//! [`crate::decoder::Decoder`] is responsible for making sense of the bytes
+//! read. This separation makes it possible, for example, to test a
+//! [`crate::Decoder`] with a mock transport and no real hardware.
 
 use std::io::Result;
 
-/// Trait d'abstraction pour les canaux de communication.
+/// Abstraction trait for communication channels.
 pub trait Transport: Send {
-    /// Lit des octets dans le tampon fourni. Retourne le nombre d'octets
-    /// lus (0 si rien n'est disponible dans le délai imparti).
+    /// Reads bytes into the provided buffer. Returns the number of bytes
+    /// read (0 if none are available within the allotted time).
     fn read(&mut self, buf: &mut [u8]) -> Result<usize>;
 }
 
-/// Transport via Port Série (UART / USB). Nécessite la feature `serial`.
+/// Transport over a serial port (UART / USB). Requires the `serial` feature.
 #[cfg(feature = "serial")]
 pub struct SerialTransport {
     port: Box<dyn serialport::SerialPort>,
@@ -25,8 +25,7 @@ pub struct SerialTransport {
 
 #[cfg(feature = "serial")]
 impl SerialTransport {
-    /// Ouvre un port série au débit (baud rate) donné, avec un timeout de
-    /// lecture de 100 ms.
+    /// Opens a serial port at the given baud rate, with a 100 ms read timeout.
     pub fn new(port_name: &str, baud_rate: u32) -> serialport::Result<Self> {
         let port = serialport::new(port_name, baud_rate)
             .timeout(std::time::Duration::from_millis(100))
@@ -42,8 +41,8 @@ impl Transport for SerialTransport {
     }
 }
 
-/// Transport via Socket UDP (Wi-Fi / Ethernet). Nécessite la feature `udp`
-/// (aucune dépendance supplémentaire : uniquement `std::net`).
+/// Transport over a UDP socket (Wi-Fi / Ethernet). Requires the `udp`
+/// feature (no additional dependencies; uses only `std::net`).
 #[cfg(feature = "udp")]
 pub struct UdpTransport {
     socket: std::net::UdpSocket,
@@ -51,8 +50,7 @@ pub struct UdpTransport {
 
 #[cfg(feature = "udp")]
 impl UdpTransport {
-    /// Ouvre un socket UDP en écoute sur `addr`, avec un timeout de lecture
-    /// de 100 ms.
+    /// Opens a UDP socket listening on `addr`, with a 100 ms read timeout.
     pub fn bind(addr: &str) -> Result<Self> {
         let socket = std::net::UdpSocket::bind(addr)?;
         socket.set_read_timeout(Some(std::time::Duration::from_millis(100)))?;

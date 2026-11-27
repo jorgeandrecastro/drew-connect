@@ -1,35 +1,35 @@
 // Copyright (C) 2026 Jorge Andre Castro
 // GPL-2.0-or-later
 
-//! Décodage d'octets bruts en paquets typés.
+//! Decoding raw bytes into typed packets.
 //!
-//! [`Decoder`] est générique sur son type de sortie : une implémentation de
-//! décodage n'a pas besoin de connaître [`TelemetryPacket`] ni aucun autre
-//! type spécifique. Ce dernier est fourni comme structure par défaut prête
-//! à l'emploi, mais n'importe quel type `Send` peut être produit par un
-//! décodeur — y compris un type défini en dehors de ce crate.
+//! [`Decoder`] is generic over its output type: a decoder implementation
+//! does not need to know about [`TelemetryPacket`] or any other specific
+//! type. [`TelemetryPacket`] is provided as a ready-to-use default
+//! structure, but a decoder can produce any `Send` type — including a type
+//! defined outside this crate.
 
-/// Trait pour le décodage de formats de trames spécifiques.
+/// Trait for decoding specific frame formats.
 ///
-/// `Output` est le type de paquet produit par ce décodeur ; il doit être
-/// `Send` pour pouvoir traverser le canal du [`crate::worker::ConnectionWorker`].
+/// `Output` is the packet type produced by this decoder; it must be `Send`
+/// to pass through the [`crate::worker::ConnectionWorker`] channel.
 pub trait Decoder: Send {
-    /// Type de paquet produit par ce décodeur.
+    /// Packet type produced by this decoder.
     type Output: Send;
 
-    /// Tente de décoder une trame brute.
+    /// Attempts to decode a raw frame.
     ///
-    /// Retourne `None` si la trame est invalide ou incomplète (trame
-    /// partielle, format inattendu, etc.) — l'appelant est libre d'ignorer
-    /// la trame ou de la journaliser selon son contexte.
+    /// Returns `None` if the frame is invalid or incomplete (partial frame,
+    /// unexpected format, etc.). The caller may ignore or log the frame,
+    /// depending on its context.
     fn decode(&mut self, raw_data: &[u8]) -> Option<Self::Output>;
 }
 
-/// Structure de télémétrie standard fournie par défaut.
+/// Default, standard telemetry structure.
 ///
-/// Reste indépendante de tout format d'encodage particulier : c'est un
-/// simple conteneur de données, réutilisable par n'importe quel [`Decoder`]
-/// (y compris un décodeur maison, en dehors de ce crate).
+/// It is independent of any particular encoding format: a simple data
+/// container that can be reused by any [`Decoder`] (including a custom
+/// decoder outside this crate).
 #[derive(Debug, Clone, Default, PartialEq)]
 #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
 pub struct TelemetryPacket {
@@ -41,10 +41,10 @@ pub struct TelemetryPacket {
     pub timestamp_ms: u64,
 }
 
-/// Décodeur JSON ligne par ligne (texte clair, très pratique pour
-/// prototyper). Nécessite la feature `json`.
+/// Line-by-line JSON decoder (plain text, very useful for prototyping).
+/// Requires the `json` feature.
 ///
-/// Exemple de trame attendue :
+/// Example of an expected frame:
 ///
 /// ```json
 /// {"position":[0.0, 1.2, 0.5], "rotation":[0.1, 0.0, 0.3], "timestamp_ms":1024}
@@ -61,13 +61,13 @@ impl Decoder for JsonDecoder {
     }
 }
 
-/// Décodeur binaire compact (idéal pour microcontrôleurs à faible bande
-/// passante/RAM). Aucune dépendance, toujours disponible sans feature.
+/// Compact binary decoder (ideal for microcontrollers with limited
+/// bandwidth/RAM). No dependencies; always available without a feature.
 ///
-/// Format attendu (28 octets fixes, little-endian) :
-/// - 3 x f32 (12 octets) : Position X, Y, Z
-/// - 3 x f32 (12 octets) : Rotation Roll, Pitch, Yaw
-/// - 1 x u32 (4 octets)  : Timestamp MS
+/// Expected format (28 fixed-length bytes, little-endian):
+/// - 3 x f32 (12 bytes): Position X, Y, Z
+/// - 3 x f32 (12 bytes): Rotation Roll, Pitch, Yaw
+/// - 1 x u32 (4 bytes): Timestamp in milliseconds
 pub struct BinaryDecoder;
 
 impl Decoder for BinaryDecoder {
@@ -114,7 +114,7 @@ mod tests {
         }
         raw.extend_from_slice(&42u32.to_le_bytes());
 
-        let packet = BinaryDecoder.decode(&raw).expect("trame valide");
+        let packet = BinaryDecoder.decode(&raw).expect("valid frame");
         assert_eq!(packet.position, [1.0, 2.0, 3.0]);
         assert_eq!(packet.rotation, [0.1, 0.2, 0.3]);
         assert_eq!(packet.timestamp_ms, 42);

@@ -3,42 +3,38 @@
 
 //! # drew-connect
 //!
-//! Couche d'I/O et de décodage de télémétrie, **agnostique et modulaire**.
+//! **Agnostic and modular** telemetry I/O and decoding layer.
 //!
-//! La bibliothèque repose sur deux traits totalement indépendants l'un de
-//! l'autre :
+//! The library is built around two completely independent traits:
 //!
-//! - [`Transport`] : une source d'octets bruts (port série, socket UDP,
-//!   fichier, mock de test, etc.)
-//! - [`Decoder`] : la traduction de ces octets en un type de paquet
-//!   quelconque (le trait est générique sur `Output`, il ne connaît donc
-//!   rien de spécifique à la télémétrie)
+//! - [`Transport`]: a source of raw bytes (serial port, UDP socket, file,
+//!   test mock, etc.)
+//! - [`Decoder`]: converts those bytes into any packet type (the trait is
+//!   generic over `Output`, so it knows nothing specific to telemetry)
 //!
-//! [`ConnectionWorker`] assemble les deux dans un thread de fond et expose
-//! un canal non bloquant. Grâce à cette séparation :
+//! [`ConnectionWorker`] combines them in a background thread and exposes a
+//! non-blocking channel. This separation means:
 //!
-//! - un transport peut être remplacé par un autre sans toucher au décodeur
-//!   (ni réciproquement)
-//! - un format propriétaire peut être décodé sans dépendre de JSON ni de
+//! - a transport can be replaced without changing the decoder (and vice
+//!   versa)
+//! - a proprietary format can be decoded without depending on JSON or
 //!   `serde`
-//! - les tests peuvent utiliser un `Transport`/`Decoder` factice, sans
-//!   matériel réel
+//! - tests can use a mock `Transport`/`Decoder` without real hardware
 //!
 //! ## Features
 //!
-//! | Feature  | Ajoute                   | Débloque |
+//! | Feature  | Adds                     | Enables |
 //! |----------|--------------------------|----------|
-//! | `json`   | `serde`, `serde_json`    | `JsonDecoder`, dérive `Serialize`/`Deserialize` sur `TelemetryPacket` |
+//! | `json`   | `serde`, `serde_json`    | `JsonDecoder`, `Serialize`/`Deserialize` derives for `TelemetryPacket` |
 //! | `serial` | `serialport`             | `SerialTransport` (UART/USB) |
-//! | `udp`    | *(rien, std uniquement)* | `UdpTransport` (Wi-Fi/Ethernet) |
+//! | `udp`    | *(nothing, std only)*   | `UdpTransport` (Wi-Fi/Ethernet) |
 //!
-//! [`BinaryDecoder`] est toujours disponible : il ne dépend que de
-//! `core`/`std`, aucune feature requise.
+//! [`BinaryDecoder`] is always available: it only depends on `core`/`std`,
+//! and requires no feature.
 //!
-//! Aucune feature n'est activée par défaut : ajoutez uniquement celles dont
-//! votre binaire a besoin.
+//! No features are enabled by default: add only those your binary needs.
 //!
-//! ## Exemple minimal
+//! ## Minimal example
 //!
 //! ```no_run
 //! # #[cfg(feature = "udp")]
@@ -57,12 +53,11 @@
 //! # fn main() {}
 //! ```
 //!
-//! ## Étendre la bibliothèque
+//! ## Extending the library
 //!
-//! Un décodeur ou un transport maison n'a pas besoin de vivre dans ce
-//! crate : il suffit d'implémenter [`Decoder`] ou [`Transport`] dans votre
-//! propre code, puis de le passer à [`ConnectionWorker::spawn`] comme
-//! n'importe quelle implémentation fournie ici.
+//! A custom decoder or transport does not need to live in this crate:
+//! implement [`Decoder`] or [`Transport`] in your own code, then pass it to
+//! [`ConnectionWorker::spawn`] just like any implementation provided here.
 
 pub mod decoder;
 pub mod transport;

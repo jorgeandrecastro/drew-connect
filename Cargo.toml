@@ -1,16 +1,15 @@
 # Copyright (C) 2026 Jorge Andre Castro
-# GPL-2.0-or-later
 [package]
 name          = "drew-connect"
-version       = "0.1.0"
+version       = "0.2.0"
 edition       = "2024"
 authors       = ["Jorge Andre Castro <georgeandrec@gmail.com>"]
-description   = "Couche d'I/O et de décodage de télémétrie agnostique et modulaire : transports (série, UDP) et décodeurs (JSON, binaire) interchangeables via traits."
+description   = "Agnostic, modular telemetry I/O and decoding layer: interchangeable transports (serial, UDP) and decoders (JSON, binary) via traits."
 documentation = "https://docs.rs/drew-connect"
 readme        = "README.md"
 keywords      = ["serial", "udp", "telemetry", "embedded", "io"]
 categories    = ["embedded", "network-programming", "encoding"]
-license       = "GPL-2.0-or-later"
+license = "MIT OR Apache-2.0"
 repository    = "https://github.com/jorgeandrecastro/drew-connect"
 build         = false
 autolib       = false
@@ -29,24 +28,23 @@ path = "examples/udp_binary.rs"
 required-features = ["udp"]
 
 [features]
-# Aucun backend actif par défaut : chaque utilisateur choisit ce dont il a
-# réellement besoin, plutôt que de compiler serialport/serde pour tout le
-# monde.
+# No backends are enabled by default: each user chooses only what they
+# actually need instead of compiling serialport/serde for everyone.
 default = []
 
-# Décodeur JSON ligne par ligne (pratique pour prototyper). Ajoute serde
-# + serde_json, et dérive Serialize/Deserialize sur TelemetryPacket.
+# Line-by-line JSON decoder (useful for prototyping). Adds serde
+# + serde_json, and derives Serialize/Deserialize for TelemetryPacket.
 json = ["dep:serde", "dep:serde_json"]
 
-# Transport série (UART/USB). Ajoute serialport.
+# Serial transport (UART/USB). Adds serialport.
 serial = ["dep:serialport"]
 
-# Transport UDP (Wi-Fi/Ethernet). Aucune dépendance supplémentaire :
-# uniquement std::net.
+# UDP transport (Wi-Fi/Ethernet). No additional dependencies:
+# only std::net.
 udp = []
 
-# Le décodeur binaire compact (BinaryDecoder) n'a pas de feature : il ne
-# dépend que de core/std et est donc toujours disponible.
+# The compact binary decoder (BinaryDecoder) has no feature: it only
+# depends on core/std and is therefore always available.
 
 [dependencies]
 serde              = { version = "1.0", features = ["derive"], optional = true }
